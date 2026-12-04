@@ -235,6 +235,14 @@ const getProblemById = async (req, res) => {
             responseData.duration = videos.duration;
         }
 
+        const isSolved = req.result?.problemSolved?.some(
+            (pid) => pid.toString() === id.toString()
+        );
+
+        if (isSolved) {
+            responseData.referenceSolution = problem.referenceSolution || [];
+        }
+
         return res.status(200).json(responseData);
 
     } catch (err) {

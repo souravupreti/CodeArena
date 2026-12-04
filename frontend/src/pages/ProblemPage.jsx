@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import LoadingScreen from '../components/LoadingScreen';
 import TopNav from '../components/TopNav';
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 const ProblemPage = () => {
   const [problem, setProblem] = useState(null);
@@ -39,40 +41,40 @@ const ProblemPage = () => {
   const { problemId } = useParams();
   const { handleSubmit } = useForm();
 
- const handleGetHint = async () => {
-  if (!problem) return;
+  const handleGetHint = async () => {
+    if (!problem) return;
 
-  setFetchingHint(true);
-  setHintText("");
+    setFetchingHint(true);
+    setHintText("");
 
-  try {
-    const response = await axiosClient.post("/ai/chat", {
-      mode: "hint",
+    try {
+      const response = await axiosClient.post("/ai/chat", {
+        mode: "hint",
 
-      title: problem.title,
-      description: problem.description,
-      testCases: problem.visibleTestCases,
-      templates: problem.templates,
+        title: problem.title,
+        description: problem.description,
+        testCases: problem.visibleTestCases,
+        templates: problem.templates,
 
-      userCode: code,
-      language: selectedLanguage,
+        userCode: code,
+        language: selectedLanguage,
 
-      messages: [
-        {
-          role: "user",
-          content: "Give me one hint."
-        }
-      ]
-    });
+        messages: [
+          {
+            role: "user",
+            content: "Give me one hint."
+          }
+        ]
+      });
 
-    setHintText(response.data.message);
-  } catch (error) {
-    console.error(error);
-    setHintText("Unable to generate hint.");
-  } finally {
-    setFetchingHint(false);
-  }
-};
+      setHintText(response.data.message);
+    } catch (error) {
+      console.error(error);
+      setHintText("Unable to generate hint.");
+    } finally {
+      setFetchingHint(false);
+    }
+  };
 
   const normalizeLanguage = (language) => {
     const value = language?.toLowerCase();
@@ -91,13 +93,13 @@ const ProblemPage = () => {
           axiosClient.get('/problem/problemSolvedByUser').catch(() => ({ data: [] })),
         ]);
         const problemData = problemResponse.data;
-       const initialCodeObj = problemData.templates?.find(
-  (t) => normalizeLanguage(t.language) === selectedLanguage
-);
+        const initialCodeObj = problemData.templates?.find(
+          (t) => normalizeLanguage(t.language) === selectedLanguage
+        );
 
-if (initialCodeObj) {
-  setCode(initialCodeObj.starterCode);
-}
+        if (initialCodeObj) {
+          setCode(initialCodeObj.starterCode);
+        }
 
         setProblem(problemData);
         setIsSolved((solvedResponse.data || []).some((item) => item._id === problemId));
@@ -111,17 +113,17 @@ if (initialCodeObj) {
     fetchProblem();
   }, [problemId]);
 
-useEffect(() => {
-  if (!problem) return;
+  useEffect(() => {
+    if (!problem) return;
 
-  const initialCodeObj = problem.templates?.find(
-    (t) => normalizeLanguage(t.language) === selectedLanguage
-  );
+    const initialCodeObj = problem.templates?.find(
+      (t) => normalizeLanguage(t.language) === selectedLanguage
+    );
 
-  if (initialCodeObj) {
-    setCode(initialCodeObj.starterCode);
-  }
-}, [selectedLanguage, problem]);
+    if (initialCodeObj) {
+      setCode(initialCodeObj.starterCode);
+    }
+  }, [selectedLanguage, problem]);
 
   const handleEditorChange = (value) => setCode(value || '');
   const handleEditorDidMount = (editor) => {
@@ -157,7 +159,13 @@ useEffect(() => {
         language: selectedLanguage,
       });
       setSubmitResult(response.data);
-      if (response.data?.accepted) setIsSolved(true);
+      if (response.data?.accepted) {
+        setIsSolved(true);
+        const updatedProblem = await axiosClient.get(`/problem/problemById/${problemId}`).catch(() => null);
+        if (updatedProblem?.data) {
+          setProblem(updatedProblem.data);
+        }
+      }
       setActiveRightTab('result');
     } catch (error) {
       console.error('Error submitting code:', error);
@@ -238,11 +246,10 @@ useEffect(() => {
             {leftTabs.map(([tab, label, Icon]) => (
               <button
                 key={tab}
-                className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 font-semibold transition ${
-                  activeLeftTab === tab
+                className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 font-semibold transition ${activeLeftTab === tab
                     ? 'border-[#ffa116] bg-[#242424] text-white'
                     : 'border-transparent text-[#b8b8b8] hover:text-white'
-                }`}
+                  }`}
                 onClick={() => setActiveLeftTab(tab)}
               >
                 <Icon size={16} className={activeLeftTab === tab ? 'text-[#0a84ff]' : 'text-[#8a8a8a]'} />
@@ -338,15 +345,42 @@ useEffect(() => {
               <div>
                 <h2 className="mb-4 text-lg font-bold text-white">Reference Solutions</h2>
                 <div className="space-y-6">
-                  <div className="rounded-lg border border-dashed border-[#3a3a3a] bg-[#1a1a1a] p-8 text-center">
-  <h3 className="text-lg font-semibold text-white">
-    Solutions are locked
-  </h3>
+                  {isSolved ? (
+                    problem.referenceSolution && problem.referenceSolution.length > 0 ? (
+                      problem.referenceSolution.map((solution, index) => (
+                        <div key={index} className="overflow-hidden rounded-lg border border-[#303030] bg-[#1a1a1a]">
+                          <div className="flex items-center justify-between border-b border-[#303030] bg-[#242424] px-4 py-2.5">
+                            <span className="font-mono text-xs font-bold uppercase text-[#ffa116]">
+                              {solution.language}
+                            </span>
+                            <span className="text-xs text-[#00b85a]">Unlocked</span>
+                          </div>
+                          <SyntaxHighlighter
+                            style={oneDark}
+                            language={getLanguageForMonaco(normalizeLanguage(solution.language))}
+                            customStyle={{ margin: 0, padding: '1rem', background: '#141414', fontSize: '13px', borderRadius: 0 }}
+                            codeTagProps={{ style: { background: 'transparent' } }}
+                          >
+                            {solution.completeCode}
+                          </SyntaxHighlighter>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-[#3a3a3a] bg-[#1a1a1a] p-8 text-center text-sm text-[#8a8a8a]">
+                        No reference solutions are available for this problem yet.
+                      </div>
+                    )
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-[#3a3a3a] bg-[#1a1a1a] p-8 text-center">
+                      <h3 className="text-lg font-semibold text-white">
+                        Solutions are locked
+                      </h3>
 
-  <p className="mt-2 text-sm text-[#8a8a8a]">
-    Submit an accepted solution to unlock the official solution.
-  </p>
-</div>
+                      <p className="mt-2 text-sm text-[#8a8a8a]">
+                        Submit an accepted solution to unlock the official solution.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -362,10 +396,10 @@ useEffect(() => {
               <div>
                 <h2 className="mb-4 text-lg font-bold text-white">Interactive AI Tutor</h2>
                 <ChatAi
-  problem={problem}
-  code={code}
-  language={selectedLanguage}
-/>
+                  problem={problem}
+                  code={code}
+                  language={selectedLanguage}
+                />
               </div>
             )}
           </div>
@@ -376,11 +410,10 @@ useEffect(() => {
             {['code', 'testcase', 'result'].map((tab) => (
               <button
                 key={tab}
-                className={`flex items-center gap-1.5 border-b-2 px-4 py-3 font-semibold capitalize transition ${
-                  activeRightTab === tab
+                className={`flex items-center gap-1.5 border-b-2 px-4 py-3 font-semibold capitalize transition ${activeRightTab === tab
                     ? 'border-[#ffa116] bg-[#242424] text-white'
                     : 'border-transparent text-[#b8b8b8] hover:text-white'
-                }`}
+                  }`}
                 onClick={() => setActiveRightTab(tab)}
               >
                 {tab === 'code' && <Code2 size={16} className="text-[#00b85a]" />}
@@ -398,11 +431,10 @@ useEffect(() => {
                       <button
                         type="button"
                         key={lang}
-                        className={`rounded-md px-3 py-1 font-mono text-xs font-semibold transition ${
-                          selectedLanguage === lang
+                        className={`rounded-md px-3 py-1 font-mono text-xs font-semibold transition ${selectedLanguage === lang
                             ? 'bg-[#3a3a3a] text-white'
                             : 'bg-transparent text-[#b8b8b8] hover:bg-[#303030] hover:text-white'
-                        }`}
+                          }`}
                         onClick={() => handleLanguageChange(lang)}
                       >
                         {lang === 'cpp' ? 'C++' : lang === 'javascript' ? 'JavaScript' : 'Java'}

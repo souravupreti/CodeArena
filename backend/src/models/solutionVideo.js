@@ -34,6 +34,8 @@ const videoSchema = new Schema({
 
 
 
+videoSchema.index({ problemId: 1 });
+
 const SolutionVideo = mongoose.model("solutionVideo",videoSchema);
 
 module.exports = SolutionVideo;

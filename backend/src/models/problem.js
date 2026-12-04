@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const Submission = require("./submission");
+const SolutionVideo = require("./solutionVideo");
+const User = require("./user");
 const {Schema} = mongoose;
 
 const problemSchema = new Schema({
@@ -93,6 +95,8 @@ const problemSchema = new Schema({
 })
 
 
+problemSchema.index({ difficulty: 1, tags: 1 });
+
 problemSchema.pre("findOneAndDelete", async function (next) {
   try {
     console.log("Problem delete middleware");
@@ -102,11 +106,17 @@ problemSchema.pre("findOneAndDelete", async function (next) {
     console.log("Problem:", problem?._id);
 
     if (problem) {
-      const result = await Submission.deleteMany({
-        problemId: problem._id,
-      });
+      const [submissionResult, videoResult] = await Promise.all([
+        Submission.deleteMany({ problemId: problem._id }),
+        SolutionVideo.deleteMany({ problemId: problem._id }),
+        User.updateMany(
+          { problemSolved: problem._id },
+          { $pull: { problemSolved: problem._id } }
+        ),
+      ]);
 
-      console.log("Deleted submissions:", result.deletedCount);
+      console.log("Deleted submissions:", submissionResult.deletedCount);
+      console.log("Deleted solution videos:", videoResult.deletedCount);
     }
 
     next();
