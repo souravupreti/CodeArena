@@ -570,7 +570,7 @@ const solveDoubt = async (req, res) => {
     // ----------------------------
     const chatMessages = messages.map((msg) => ({
       role:
-        msg.role === "assistant"
+        msg.role === "assistant" || msg.role === "model"
           ? "assistant"
           : "user",
       content:
@@ -591,38 +591,29 @@ const solveDoubt = async (req, res) => {
     // ----------------------------
     // AI Request
     // ----------------------------
-    const completion =
-      await groq.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
-
-        temperature:
-          actualMode === "solution"
-            ? 0.4
-            : 0.2,
-
-        max_tokens:
-          actualMode === "hint"
-            ? 40
-            : actualMode === "review"
-            ? 450
-            : actualMode === "complexity"
-            ? 180
-            : actualMode === "edgecases"
-            ? 250
-            : actualMode === "dryrun"
-            ? 400
-            : actualMode === "solution"
-            ? 1500
-            : 500,
-
-        messages: [
-          {
-            role: "system",
-            content: systemPrompt,
-          },
-          ...chatMessages,
-        ],
-      });
+    const completion = await groq.chat.completions.create({
+  model: "openai/gpt-oss-120b",
+  reasoning_effort: "low",
+  temperature: actualMode === "solution" ? 0.4 : 0.2,
+  max_completion_tokens:
+    actualMode === "hint"
+      ? 300
+      : actualMode === "review"
+      ? 900
+      : actualMode === "complexity"
+      ? 500
+      : actualMode === "edgecases"
+      ? 600
+      : actualMode === "dryrun"
+      ? 800
+      : actualMode === "solution"
+      ? 2000
+      : 1000,
+  messages: [
+    { role: "system", content: systemPrompt },
+    ...chatMessages,
+  ],
+});
 
     const response =
       completion?.choices?.[0]?.message?.content?.trim() ||
