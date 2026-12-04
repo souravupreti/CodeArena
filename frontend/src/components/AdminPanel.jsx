@@ -101,27 +101,37 @@ function AdminPanel() {
     name: 'hiddenTestCases'
   });
 
-  const onSubmit = async (data) => {
-    try {
-        setSubmitting(true);
+const onSubmit = async (data) => {
+  try {
+    setSubmitting(true);
 
-        const payload = {
-            ...data,
-            templates: data.startCode
-        };
+    const payload = {
+      ...data,
+      templates: data.startCode.map((item) => ({
+        language: item.language.toLowerCase(),
+        starterCode: item.initialCode,
+        driverCode: item.driverCode,
+      })),
+      referenceSolution: data.referenceSolution.map((item) => ({
+        language: item.language.toLowerCase(),
+        completeCode: item.completeCode,
+      })),
+    };
 
-        await axiosClient.post('/problem/create', payload);
+    delete payload.startCode;
 
-        alert('Problem created successfully!');
-        navigate('/');
-    } catch (error) {
-        console.log('Request Data:', data);
-        console.log('Response:', error.response?.data);
-        console.log('Status:', error.response?.status);
-        alert(error.response?.data?.message || error.response?.data || error.message);
-    } finally {
-        setSubmitting(false);
-    }
+    await axiosClient.post('/problem/create', payload);
+
+    alert('Problem created successfully!');
+    navigate('/');
+  } catch (error) {
+    console.log('Request Data:', data);
+    console.log('Response:', error.response?.data);
+    console.log('Status:', error.response?.status);
+    alert(error.response?.data?.message || error.response?.data || error.message);
+  } finally {
+    setSubmitting(false);
+  }
 };
 
   return (

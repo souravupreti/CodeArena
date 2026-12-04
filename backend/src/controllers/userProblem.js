@@ -45,7 +45,8 @@ const createProblem = async (req,res)=>{
         const languageId = getLanguageById(language);
           
         // I am creating Batch submission
-        const submissions = visibleTestCases.map((testcase)=>({
+        const allTestCases = [...visibleTestCases, ...(hiddenTestCases || [])];
+        const submissions = allTestCases.map((testcase)=>({
             source_code:finalCode,
             language_id: languageId,
             stdin: testcase.input,
@@ -173,7 +174,7 @@ const finalCode = template.driverCode.replace(
   catch(err){
       return res.status(400).json({
     success: false,
-    message: `Reference solution failed for ${language}`
+    message: `Reference solution failed. Error: ${err.message}`
 });
   }
 }
@@ -245,8 +246,14 @@ const getProblemById = async (req, res) => {
 const getAllProblem = async(req,res)=>{
 
   try{
-     
-    const getProblem = await Problem.find({}).select('_id title difficulty tags');
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
+    const skip = (page - 1) * limit;
+
+    const getProblem = await Problem.find({})
+      .select('_id title difficulty tags')
+      .skip(skip)
+      .limit(limit);
 
    if(getProblem.length==0)
     return res.status(404).send("Problem is Missing");
