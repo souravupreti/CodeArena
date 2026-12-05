@@ -26,15 +26,30 @@ function Profile() {
         setLoading(true);
         const [solvedRes, allRes, submissionsRes] = await Promise.all([
           axiosClient.get('/problem/problemSolvedByUser').catch(() => ({ data: [] })),
-          axiosClient.get('/problem/getAllProblem').catch((err) => {
-            if (err.response?.status === 404) return { data: [] };
-            throw err;
-          }),
+          axiosClient
+            .get('/problem/getAllProblem', { params: { page: 1, limit: 1000 } })
+            .catch((err) => {
+              if (err.response?.status === 404) return { data: [] };
+              throw err;
+            }),
           axiosClient.get('/submission/my').catch(() => ({ data: [] })),
         ]);
-        setSolvedProblems(solvedRes.data || []);
-        setAllProblems(allRes.data || []);
-        setRecentSubmissions(submissionsRes.data || []);
+
+        const solvedList = Array.isArray(solvedRes.data)
+          ? solvedRes.data
+          : solvedRes.data?.solvedProblems || [];
+
+        const allList = Array.isArray(allRes.data)
+          ? allRes.data
+          : allRes.data?.problems || [];
+
+        const submissionsList = Array.isArray(submissionsRes.data)
+          ? submissionsRes.data
+          : submissionsRes.data?.submissions || [];
+
+        setSolvedProblems(solvedList.filter(Boolean));
+        setAllProblems(allList.filter(Boolean));
+        setRecentSubmissions(submissionsList.filter(Boolean));
       } catch (error) {
         console.error('Error fetching profile data:', error);
       } finally {
@@ -44,16 +59,19 @@ function Profile() {
     if (user) fetchProfileData();
   }, [user]);
 
-  const getCounts = (list) => {
-    const easy = list.filter((p) => p.difficulty === 'easy').length;
-    const medium = list.filter((p) => p.difficulty === 'medium').length;
-    const hard = list.filter((p) => p.difficulty === 'hard').length;
-    return { easy, medium, hard, total: list.length };
+  const getCounts = (list = []) => {
+    const safeList = Array.isArray(list) ? list : [];
+    const easy = safeList.filter((p) => p.difficulty === 'easy').length;
+    const medium = safeList.filter((p) => p.difficulty === 'medium').length;
+    const hard = safeList.filter((p) => p.difficulty === 'hard').length;
+    return { easy, medium, hard, total: safeList.length };
   };
 
   const solvedStats = getCounts(solvedProblems);
   const totalStats = getCounts(allProblems);
-  const solvedPercent = totalStats.total ? Math.round((solvedStats.total / totalStats.total) * 100) : 0;
+  const solvedPercent = totalStats.total
+    ? Math.round((solvedStats.total / totalStats.total) * 100)
+    : 0;
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
@@ -106,7 +124,9 @@ function Profile() {
                   {user?.firstName?.[0]?.toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="truncate text-xl font-bold text-white">{user?.firstName} {user?.lastName || ''}</h1>
+                  <h1 className="truncate text-xl font-bold text-white">
+                    {user?.firstName} {user?.lastName || ''}
+                  </h1>
                   <p className="truncate text-sm text-[#a3a3a3]">{user?.emailId}</p>
                 </div>
               </div>
@@ -118,7 +138,10 @@ function Profile() {
                 Problem Stats
               </h2>
               <div className="mb-5 text-center">
-                <div className="text-5xl font-bold text-white">{solvedStats.total}<span className="text-xl text-[#8a8a8a]">/{totalStats.total}</span></div>
+                <div className="text-5xl font-bold text-white">
+                  {solvedStats.total}
+                  <span className="text-xl text-[#8a8a8a]">/{totalStats.total}</span>
+                </div>
                 <p className="mt-1 text-sm text-[#00b85a]">{solvedPercent}% solved</p>
               </div>
               <div className="space-y-4">
@@ -130,10 +153,15 @@ function Profile() {
                   <div key={label}>
                     <div className="mb-1 flex justify-between text-sm">
                       <span className={`font-semibold ${textColor}`}>{label}</span>
-                      <span className="text-white">{solved}/{total}</span>
+                      <span className="text-white">
+                        {solved}/{total}
+                      </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-[#333333]">
-                      <div className={`h-full ${barColor}`} style={{ width: `${total ? (solved / total) * 100 : 0}%` }} />
+                      <div
+                        className={`h-full ${barColor}`}
+                        style={{ width: `${total ? (solved / total) * 100 : 0}%` }}
+                      />
                     </div>
                   </div>
                 ))}
@@ -154,10 +182,16 @@ function Profile() {
               ) : (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {solvedProblems.map((problem) => (
-                    <NavLink key={problem._id} to={`/problem/${problem._id}`} className="flex items-center justify-between rounded-md bg-[#303030] px-4 py-3 transition hover:bg-[#3a3a3a]">
+                    <NavLink
+                      key={problem._id}
+                      to={`/problem/${problem._id}`}
+                      className="flex items-center justify-between rounded-md bg-[#303030] px-4 py-3 transition hover:bg-[#3a3a3a]"
+                    >
                       <div>
                         <p className="font-semibold text-white">{problem.title}</p>
-                        <p className="text-xs text-[#a3a3a3]">{tagLabels[problem.tags] || problem.tags}</p>
+                        <p className="text-xs text-[#a3a3a3]">
+                          {tagLabels[problem.tags] || problem.tags}
+                        </p>
                       </div>
                       <ChevronRight size={16} className="text-[#8a8a8a]" />
                     </NavLink>
@@ -172,7 +206,9 @@ function Profile() {
                 Recent Submissions
               </div>
               {recentSubmissions.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[#8a8a8a]">No submission history recorded yet.</div>
+                <div className="py-12 text-center text-sm text-[#8a8a8a]">
+                  No submission history recorded yet.
+                </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -187,51 +223,47 @@ function Profile() {
                       </tr>
                     </thead>
                     <tbody>
-  {recentSubmissions
-    .filter((sub) => sub.problemId)
-    .slice(0, 12)
-    .map((sub) => (
-      <tr
-        key={sub._id}
-        className="border-t border-[#303030] hover:bg-[#2a2a2a]"
-      >
-        <td className="px-5 py-4 font-semibold text-white whitespace-nowrap">
-          <NavLink
-            to={`/problem/${sub.problemId._id}`}
-            className="hover:text-[#ffa116]"
-          >
-            {sub.problemId.title}
-          </NavLink>
-        </td>
+                      {recentSubmissions
+                        .filter((sub) => sub.problemId)
+                        .slice(0, 12)
+                        .map((sub) => (
+                          <tr
+                            key={sub._id}
+                            className="border-t border-[#303030] hover:bg-[#2a2a2a]"
+                          >
+                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-white">
+                              <NavLink
+                                to={`/problem/${sub.problemId._id}`}
+                                className="hover:text-[#ffa116]"
+                              >
+                                {sub.problemId.title}
+                              </NavLink>
+                            </td>
 
-        <td className="px-5 py-4 uppercase text-[#b8b8b8]">
-          {sub.language}
-        </td>
+                            <td className="px-5 py-4 uppercase text-[#b8b8b8]">{sub.language}</td>
 
-        <td className="px-5 py-4">
-          <span
-            className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(
-              sub.status
-            )}`}
-          >
-            {getVerdictLabel(sub.status)}
-          </span>
-        </td>
+                            <td className="px-5 py-4">
+                              <span
+                                className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(
+                                  sub.status
+                                )}`}
+                              >
+                                {getVerdictLabel(sub.status)}
+                              </span>
+                            </td>
 
-        <td className="px-5 py-4 text-center">
-          {Number(sub.runtime).toFixed(3)}s
-        </td>
+                            <td className="px-5 py-4 text-center">
+                              {Number(sub.runtime).toFixed(3)}s
+                            </td>
 
-        <td className="px-5 py-4 text-center">
-          {formatMemory(sub.memory)}
-        </td>
+                            <td className="px-5 py-4 text-center">{formatMemory(sub.memory)}</td>
 
-        <td className="px-5 py-4 text-xs text-[#8a8a8a]">
-          {new Date(sub.createdAt).toLocaleString()}
-        </td>
-      </tr>
-    ))}
-</tbody>
+                            <td className="px-5 py-4 text-xs text-[#8a8a8a]">
+                              {new Date(sub.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
                   </table>
                 </div>
               )}
