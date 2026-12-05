@@ -251,28 +251,30 @@ const getProblemById = async (req, res) => {
     }
 };
 
-const getAllProblem = async(req,res)=>{
-
-  try{
+const getAllProblem = async (req, res) => {
+  try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
     const skip = (page - 1) * limit;
 
-    const getProblem = await Problem.find({})
-      .select('_id title difficulty tags')
-      .skip(skip)
-      .limit(limit);
+    const [problems, totalProblems] = await Promise.all([
+      Problem.find({})
+        .select('_id title difficulty tags')
+        .skip(skip)
+        .limit(limit),
+      Problem.countDocuments({}),
+    ]);
 
-   if(getProblem.length==0)
-    return res.status(404).send("Problem is Missing");
-
-
-   res.status(200).send(getProblem);
+    return res.status(200).json({
+      problems,
+      totalProblems,
+      totalPages: Math.max(1, Math.ceil(totalProblems / limit)),
+      currentPage: page,
+    });
+  } catch (err) {
+    return res.status(500).send('Error: ' + err.message);
   }
-  catch(err){
-    res.status(500).send("Error: "+err);
-  }
-}
+};
 
 
 const solvedAllProblembyUser =  async(req,res)=>{
